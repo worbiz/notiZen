@@ -47,7 +47,11 @@ if [ -n "$SOURCE_DATE_EPOCH" ]; then
 fi
 
 echo "[1/4] tar.gz bauen"
-tar -C "$(dirname "$APP_DIR")" -czf "$TARBALL" "$APP_NAME"
+STAGE="$WORK/stage"
+mkdir -p "$STAGE"
+cp -a "$APP_DIR" "$STAGE/$APP_NAME"
+cp "$ROOT/LICENSE" "$STAGE/$APP_NAME/LICENSE"
+tar -C "$STAGE" -czf "$TARBALL" "$APP_NAME"
 gzip -t "$TARBALL"
 
 echo "[2/4] selbstextrahierendes .run bauen"

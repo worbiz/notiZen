@@ -249,9 +249,9 @@ class CryptoTextController(
         val keyId = decryption.signerKeyId ?: return null
         val fingerprint = decryption.signerFingerprint
         return if (fingerprint != null) {
-            "Signiert von ${fingerprintShort(fingerprint)}"
+            "Signaturhinweis (ungeprüft): ${fingerprintShort(fingerprint)}"
         } else {
-            "Signiert von Schlüssel-ID $keyId"
+            "Signaturhinweis (ungeprüft): Schlüssel-ID $keyId"
         }
     }
 }

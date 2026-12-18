@@ -237,7 +237,11 @@ class BouncyCastlePgpEngine(
             JcaPGPContentVerifierBuilderProvider().setProvider(PgpSupport.PROVIDER),
             key,
         )
-        signature.update(text.toByteArray(Charsets.UTF_8))
+        val signedBytes = when (signature.signatureType) {
+            PGPSignature.CANONICAL_TEXT_DOCUMENT -> canonicalSignatureText(text)
+            else -> text.toByteArray(Charsets.UTF_8)
+        }
+        signature.update(signedBytes)
         val valid = signature.verify()
 
         SignatureVerification(
@@ -495,6 +499,21 @@ class BouncyCastlePgpEngine(
      * Keeps only the base name and truncates it to the one-octet literal
      * filename limit of OpenPGP (255 UTF-8 bytes).
      */
+    /**
+     * OpenPGP canonical text form for signature verification (RFC 4880):
+     * line endings become CRLF and trailing spaces/tabs are removed per line.
+     */
+    private fun canonicalSignatureText(text: String): ByteArray {
+        val normalized = text
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .replace("\n", "\r\n")
+        return normalized
+            .split("\r\n")
+            .joinToString("\r\n") { it.trimEnd(' ', '\t') }
+            .toByteArray(Charsets.UTF_8)
+    }
+
     private fun literalFileName(raw: String?): String {
         if (raw == null) return ""
         val base = raw.substringAfterLast('/').substringAfterLast('\\')

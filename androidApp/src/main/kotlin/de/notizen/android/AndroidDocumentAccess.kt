@@ -92,7 +92,8 @@ class AndroidDocumentAccess(
                 val files = ArrayList<IncomingFile>(uris.size)
                 var total = 0L
                 for (uri in uris) {
-                    val file = readIncoming(uri, displayName(uri))
+                    val name = displayName(uri)
+                    val file = readIncoming(uri, displayName = name, relativePath = name)
                     total += file.bytes.size
                     if (total > DocumentLimits.MAX_TOTAL_BYTES) {
                         return@withContext Outcome.Err(AppError.PayloadTooLarge)
@@ -119,7 +120,7 @@ class AndroidDocumentAccess(
             try {
                 val root = DocumentFile.fromTreeUri(activity, tree)
                     ?: return@withContext Outcome.Err(AppError.Io("Ordner ist nicht lesbar"))
-                val rootName = sanitizeName(root.name ?: "Ordner")
+                val rootName = sanitizeName(root.name ?: "Ordner").ifBlank { "Ordner" }
                 val files = ArrayList<IncomingFile>()
                 var total = 0L
                 var visitedNodes = 0
@@ -135,7 +136,8 @@ class AndroidDocumentAccess(
                             walk(child, "$prefix$name/", depth + 1)
                         } else if (child.isFile) {
                             if (files.size >= DocumentLimits.MAX_FILES) throw LimitExceeded()
-                            val file = readIncoming(child.uri, "$prefix$name")
+                            val relativePath = "$prefix$name"
+                            val file = readIncoming(child.uri, displayName = name, relativePath = relativePath)
                             total += file.bytes.size
                             if (total > DocumentLimits.MAX_TOTAL_BYTES) throw LimitExceeded()
                             files += file
@@ -269,8 +271,10 @@ class AndroidDocumentAccess(
             createDocument.launch(intent)
         }
 
-    private fun readIncoming(uri: Uri, rawName: String): IncomingFile {
-        val name = sanitizeName(rawName).ifBlank { "datei" }
+    private fun readIncoming(uri: Uri, displayName: String, relativePath: String): IncomingFile {
+        val name = sanitizeName(displayName).ifBlank { "datei" }
+        val safeRelativePath = sanitizeRelativePath(relativePath)?.joinToString("/")
+            ?: name
         val declaredSize = querySize(uri)
         if (declaredSize != null && declaredSize > DocumentLimits.MAX_FILE_BYTES) {
             throw LimitExceeded()
@@ -288,7 +292,7 @@ class AndroidDocumentAccess(
             }
             output.toByteArray()
         } ?: throw IOException("Datei ist nicht lesbar")
-        return IncomingFile(name, name, bytes)
+        return IncomingFile(name = name, relativePath = safeRelativePath, bytes = bytes)
     }
 
     private fun displayName(uri: Uri): String {

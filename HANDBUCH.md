@@ -498,7 +498,7 @@ Mit **Leeren** entfernst du die Ausgabe, ohne den eingegebenen Klartext zu lösc
 
 Nach einer erfolgreichen Entschlüsselung leert die App das Passphrase-Feld. Das ist Absicht: Die Passphrase soll nicht unnötig lange auf dem Bildschirm bleiben.
 
-Wenn die Nachricht signiert war, zeigt die App eine Zeile wie **Signiert von …** mit einer kurzen Kennung. Das ist ein Hinweis auf den Signaturschlüssel. Ob die Signatur gültig ist, prüfst du im Tab **Prüfen**.
+Wenn die Nachricht signiert war, zeigt die App eine Zeile wie **Signaturhinweis (ungeprüft): …** mit einer kurzen Kennung. Das ist nur ein Hinweis auf den im Nachrichtenkopf genannten Signaturschlüssel; die Signatur wird dabei nicht geprüft. Ob die Signatur gültig ist, prüfst du im Tab **Prüfen**.
 
 ### 8.3 Text signieren
 

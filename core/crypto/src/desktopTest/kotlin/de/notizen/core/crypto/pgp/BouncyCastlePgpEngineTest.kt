@@ -12,6 +12,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.test.fail
+import org.bouncycastle.bcpg.BCPGOutputStream
+import org.bouncycastle.bcpg.HashAlgorithmTags
+import org.bouncycastle.openpgp.PGPSignature
+import org.bouncycastle.openpgp.PGPSignatureGenerator
+import org.bouncycastle.openpgp.operator.jcajce.JcaPGPContentSignerBuilder
+import java.io.ByteArrayOutputStream
 
 class BouncyCastlePgpEngineTest {
 
@@ -132,6 +138,15 @@ class BouncyCastlePgpEngineTest {
     }
 
     @Test
+    fun canonicalTextSignatureAcceptsUnixLineEndings() {
+        val signed = "Hallo\r\nWelt \t\r\n"
+        val verifyAs = "Hallo\nWelt\n"
+        val signature = signCanonicalText(rsaKey.secretArmor, PASSPHRASE, signed)
+        val verification = ok(engine.verifyText(rsaKey.publicArmor, verifyAs, signature))
+        assertEquals(SignatureStatus.VALID, verification.status)
+    }
+
+    @Test
     fun signatureWithoutMatchingKeyReportsUnknownKey() {
         val signature = ok(engine.signText(rsaKey.secretArmor, PASSPHRASE, "Original"))
         val verification = ok(engine.verifyText(ecKey.publicArmor, "Original", signature))
@@ -220,6 +235,27 @@ class BouncyCastlePgpEngineTest {
     fun malformedArmorFailsGracefully() {
         assertIs<Outcome.Err>(engine.parsePublicKey("kein Schlüssel"))
         assertIs<Outcome.Err>(engine.parsePublicKey(rsaKey.publicArmor.take(rsaKey.publicArmor.length / 3)))
+    }
+
+    private fun signCanonicalText(secretArmor: String, passphrase: CharArray, text: String): String {
+        val material = PgpSupport.parseKeyMaterial(secretArmor)
+        val signingKey = material.secretKeys.first { it.isSigningKey }
+        val privateKey = PgpSupport.extractPrivateKey(signingKey, passphrase)
+        val generator = PGPSignatureGenerator(
+            JcaPGPContentSignerBuilder(signingKey.publicKey.algorithm, HashAlgorithmTags.SHA256)
+                .setProvider(PgpSupport.PROVIDER),
+        )
+        generator.init(PGPSignature.CANONICAL_TEXT_DOCUMENT, privateKey)
+        val canonical = text
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .replace("\n", "\r\n")
+            .split("\r\n")
+            .joinToString("\r\n") { it.trimEnd(' ', '\t') }
+            .toByteArray(Charsets.UTF_8)
+        generator.update(canonical)
+        val signature = generator.generate()
+        return PgpSupport.armor { out -> BCPGOutputStream(out).use { signature.encode(it) } }
     }
 
     private fun tamperArmor(armor: String): String {
