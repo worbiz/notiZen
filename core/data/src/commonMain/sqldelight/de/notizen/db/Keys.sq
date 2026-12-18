@@ -1,0 +1,83 @@
+CREATE TABLE keys (
+    fingerprint            TEXT    NOT NULL PRIMARY KEY,
+    key_id                 TEXT    NOT NULL,
+    is_secret              INTEGER NOT NULL CHECK (is_secret IN (0, 1)),
+    algorithm              TEXT    NOT NULL CHECK (algorithm IN ('RSA', 'ECDSA_ECDH')),
+    parameter              TEXT    NOT NULL,
+    user_ids               TEXT    NOT NULL,
+    can_sign               INTEGER NOT NULL CHECK (can_sign IN (0, 1)),
+    can_encrypt            INTEGER NOT NULL CHECK (can_encrypt IN (0, 1)),
+    can_certify            INTEGER NOT NULL CHECK (can_certify IN (0, 1)),
+    has_encryption_subkey  INTEGER NOT NULL CHECK (has_encryption_subkey IN (0, 1)),
+    created_at             INTEGER NOT NULL,
+    expires_at             INTEGER,
+    revoked_at             INTEGER,
+    trust                  TEXT    NOT NULL DEFAULT 'UNKNOWN'
+                                   CHECK (trust IN ('UNKNOWN', 'TRUSTED', 'DISTRUSTED')),
+    public_key_armor       TEXT    NOT NULL,
+    secret_nonce           BLOB,
+    secret_ciphertext      BLOB,
+    secret_revision        INTEGER,
+    last_used_at           INTEGER
+);
+
+selectAll:
+SELECT * FROM keys
+ORDER BY is_secret DESC, created_at DESC;
+
+selectByFingerprint:
+SELECT * FROM keys
+WHERE fingerprint = :fingerprint;
+
+insert:
+INSERT INTO keys(
+    fingerprint, key_id, is_secret, algorithm, parameter, user_ids,
+    can_sign, can_encrypt, can_certify, has_encryption_subkey,
+    created_at, expires_at, revoked_at, trust,
+    public_key_armor, secret_nonce, secret_ciphertext, secret_revision, last_used_at
+) VALUES (
+    :fingerprint, :key_id, :is_secret, :algorithm, :parameter, :user_ids,
+    :can_sign, :can_encrypt, :can_certify, :has_encryption_subkey,
+    :created_at, :expires_at, :revoked_at, :trust,
+    :public_key_armor, :secret_nonce, :secret_ciphertext, :secret_revision, :last_used_at
+);
+
+updateMetadata:
+UPDATE keys SET
+    key_id = :key_id,
+    algorithm = :algorithm,
+    parameter = :parameter,
+    user_ids = :user_ids,
+    can_sign = :can_sign,
+    can_encrypt = :can_encrypt,
+    can_certify = :can_certify,
+    has_encryption_subkey = :has_encryption_subkey,
+    created_at = :created_at,
+    expires_at = :expires_at,
+    revoked_at = :revoked_at,
+    public_key_armor = :public_key_armor
+WHERE fingerprint = :fingerprint;
+
+updateSecret:
+UPDATE keys SET
+    is_secret = 1,
+    secret_nonce = :nonce,
+    secret_ciphertext = :ciphertext,
+    secret_revision = :revision
+WHERE fingerprint = :fingerprint;
+
+updateTrust:
+UPDATE keys SET trust = :trust
+WHERE fingerprint = :fingerprint;
+
+updateLastUsed:
+UPDATE keys SET last_used_at = :last_used_at
+WHERE fingerprint = :fingerprint;
+
+deleteByFingerprint:
+DELETE FROM keys
+WHERE fingerprint = :fingerprint;
+
+selectSecretKeys:
+SELECT * FROM keys
+WHERE is_secret = 1;

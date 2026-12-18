@@ -1,0 +1,38 @@
+CREATE TABLE notes (
+    id          TEXT    NOT NULL PRIMARY KEY,
+    revision    INTEGER NOT NULL CHECK (revision >= 1),
+    nonce       BLOB    NOT NULL,
+    ciphertext  BLOB    NOT NULL
+);
+
+selectAll:
+SELECT id, revision, nonce, ciphertext
+FROM notes;
+
+selectById:
+SELECT id, revision, nonce, ciphertext
+FROM notes
+WHERE id = ?;
+
+insert:
+INSERT INTO notes(id, revision, nonce, ciphertext)
+VALUES (?, ?, ?, ?);
+
+updateIfRevision:
+UPDATE notes
+SET revision = ?, nonce = ?, ciphertext = ?
+WHERE id = ? AND revision = ?;
+
+deleteById:
+DELETE FROM notes
+WHERE id = ?;
+
+deleteIfRevision:
+DELETE FROM notes
+WHERE id = ? AND revision = ?;
+
+lastChangeCount:
+SELECT changes();
+
+countAll:
+SELECT COUNT(*) FROM notes;

@@ -1,0 +1,23 @@
+.gradle/
+build/
+**/build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+out/
+
+# Signing and local secrets
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+.env
+
+# Generated / diagnostic output
+dist/
+*.hprof
+*.log
+*.AppImage
