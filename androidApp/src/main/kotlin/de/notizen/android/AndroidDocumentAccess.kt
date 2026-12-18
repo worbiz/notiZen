@@ -12,6 +12,8 @@ import de.notizen.app.platform.DocumentAccess
 import de.notizen.app.platform.DocumentLimits
 import de.notizen.app.platform.IncomingFile
 import de.notizen.app.platform.OutgoingFile
+import de.notizen.app.platform.sanitizeDocumentName
+import de.notizen.app.platform.sanitizeRelativePathSegments
 import de.notizen.core.model.AppError
 import de.notizen.core.model.Outcome
 import kotlinx.coroutines.Dispatchers
@@ -120,7 +122,7 @@ class AndroidDocumentAccess(
             try {
                 val root = DocumentFile.fromTreeUri(activity, tree)
                     ?: return@withContext Outcome.Err(AppError.Io("Ordner ist nicht lesbar"))
-                val rootName = sanitizeName(root.name ?: "Ordner").ifBlank { "Ordner" }
+                val rootName = sanitizeDocumentName(root.name ?: "Ordner").ifBlank { "Ordner" }
                 val files = ArrayList<IncomingFile>()
                 var total = 0L
                 var visitedNodes = 0
@@ -130,7 +132,7 @@ class AndroidDocumentAccess(
                     for (child in directory.listFiles()) {
                         visitedNodes++
                         if (visitedNodes > DocumentLimits.MAX_FILES * 16) throw LimitExceeded()
-                        val name = sanitizeName(child.name ?: continue)
+                        val name = sanitizeDocumentName(child.name ?: continue)
                         if (name.isEmpty() || name == "." || name == "..") continue
                         if (child.isDirectory) {
                             walk(child, "$prefix$name/", depth + 1)
@@ -191,12 +193,12 @@ class AndroidDocumentAccess(
             try {
                 val parent = DocumentFile.fromTreeUri(activity, tree)
                     ?: return@withContext Outcome.Err(AppError.Io("Zielordner ist nicht lesbar"))
-                val base = sanitizeName(folderName).ifBlank { "notiZen-Export" }
+                val base = sanitizeDocumentName(folderName).ifBlank { "notiZen-Export" }
                 val target = parent.createDirectory(uniqueName(parent, base))
                     ?: throw IOException("Ordner konnte nicht erstellt werden")
 
                 for (file in files) {
-                    val parts = sanitizeRelativePath(file.relativePath)
+                    val parts = sanitizeRelativePathSegments(file.relativePath)
                         ?: return@withContext Outcome.Err(AppError.InvalidParameter("path"))
                     if (parts.size > MAX_DEPTH) {
                         return@withContext Outcome.Err(AppError.InvalidParameter("path"))
@@ -272,8 +274,8 @@ class AndroidDocumentAccess(
         }
 
     private fun readIncoming(uri: Uri, displayName: String, relativePath: String): IncomingFile {
-        val name = sanitizeName(displayName).ifBlank { "datei" }
-        val safeRelativePath = sanitizeRelativePath(relativePath)?.joinToString("/")
+        val name = sanitizeDocumentName(displayName).ifBlank { "datei" }
+        val safeRelativePath = sanitizeRelativePathSegments(relativePath)?.joinToString("/")
             ?: name
         val declaredSize = querySize(uri)
         if (declaredSize != null && declaredSize > DocumentLimits.MAX_FILE_BYTES) {
@@ -333,21 +335,6 @@ class AndroidDocumentAccess(
             suffix++
         }
         return "$base ($suffix)"
-    }
-
-    private fun sanitizeName(raw: String): String = raw
-        .substringAfterLast('/')
-        .substringAfterLast('\\')
-        .replace("\u0000", "")
-        .trim()
-
-    private fun sanitizeRelativePath(raw: String): List<String>? {
-        if (raw.contains('\u0000')) return null
-        val normalized = raw.replace('\\', '/').trim()
-        if (normalized.isEmpty() || normalized.startsWith("/")) return null
-        val parts = normalized.split('/').filter { it.isNotEmpty() && it != "." }
-        if (parts.isEmpty() || parts.any { it == ".." }) return null
-        return parts
     }
 
     private fun <T> ioFailure(e: Exception): Outcome<T> =

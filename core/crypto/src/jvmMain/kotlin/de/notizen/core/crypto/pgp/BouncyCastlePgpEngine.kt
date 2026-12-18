@@ -237,11 +237,7 @@ class BouncyCastlePgpEngine(
             JcaPGPContentVerifierBuilderProvider().setProvider(PgpSupport.PROVIDER),
             key,
         )
-        val signedBytes = when (signature.signatureType) {
-            PGPSignature.CANONICAL_TEXT_DOCUMENT -> canonicalSignatureText(text)
-            else -> text.toByteArray(Charsets.UTF_8)
-        }
-        signature.update(signedBytes)
+        signature.update(signaturePayload(signature, text))
         val valid = signature.verify()
 
         SignatureVerification(
@@ -384,6 +380,7 @@ class BouncyCastlePgpEngine(
                 }
 
                 is PGPOnePassSignatureList -> {
+                    // Hint only: one-pass header is not cryptographic signature verification.
                     val onePass = if (obj.size() > 0) obj[0] else null
                     if (onePass != null) {
                         signerKeyId = PgpSupport.keyIdHex(onePass.keyID)
@@ -499,6 +496,12 @@ class BouncyCastlePgpEngine(
      * Keeps only the base name and truncates it to the one-octet literal
      * filename limit of OpenPGP (255 UTF-8 bytes).
      */
+    private fun signaturePayload(signature: PGPSignature, text: String): ByteArray =
+        when (signature.signatureType) {
+            PGPSignature.CANONICAL_TEXT_DOCUMENT -> canonicalSignatureText(text)
+            else -> text.toByteArray(Charsets.UTF_8)
+        }
+
     /**
      * OpenPGP canonical text form for signature verification (RFC 4880):
      * line endings become CRLF and trailing spaces/tabs are removed per line.

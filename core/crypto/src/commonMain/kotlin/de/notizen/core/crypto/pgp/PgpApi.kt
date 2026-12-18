@@ -44,7 +44,15 @@ class GeneratedPgpKey(
 /** Result of decrypting an OpenPGP message. */
 class PgpDecryption(
     val plaintext: ByteArray,
+    /**
+     * Claimed signer key ID from an embedded one-pass signature packet.
+     * This is not cryptographic verification.
+     */
     val signerKeyId: String? = null,
+    /**
+     * Claimed signer fingerprint from an embedded one-pass signature packet.
+     * This is not cryptographic verification.
+     */
     val signerFingerprint: String? = null,
     /** Original file name from the literal-data packet, if present. */
     val fileName: String? = null,

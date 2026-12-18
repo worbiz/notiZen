@@ -4,6 +4,8 @@ import de.notizen.app.platform.DocumentAccess
 import de.notizen.app.platform.DocumentLimits
 import de.notizen.app.platform.IncomingFile
 import de.notizen.app.platform.OutgoingFile
+import de.notizen.app.platform.sanitizeDocumentName
+import de.notizen.app.platform.sanitizeRelativePathSegments
 import de.notizen.core.model.AppError
 import de.notizen.core.model.Outcome
 import kotlinx.coroutines.Dispatchers
@@ -129,13 +131,14 @@ class DesktopDocumentAccess : DocumentAccess {
                 }
             } ?: return@withContext Outcome.Err(AppError.Cancelled)
 
-            val name = sanitizeName(folderName).ifBlank { "notiZen-Export" }
+            val name = sanitizeDocumentName(folderName).ifBlank { "notiZen-Export" }
             val target = uniqueDirectory(parent, name)
             Files.createDirectories(target)
 
             for (file in files) {
-                val relative = sanitizeRelativePath(file.relativePath)
+                val parts = sanitizeRelativePathSegments(file.relativePath)
                     ?: return@withContext Outcome.Err(AppError.InvalidParameter("path"))
+                val relative = parts.joinToString(File.separator)
                 val destination = target.resolve(relative).normalize()
                 if (!destination.startsWith(target)) {
                     return@withContext Outcome.Err(AppError.InvalidParameter("path"))
@@ -197,20 +200,7 @@ class DesktopDocumentAccess : DocumentAccess {
         return candidate
     }
 
-    private fun sanitizeName(name: String): String =
-        name.replace('/', '_')
-            .replace('\\', '_')
-            .replace("\u0000", "")
-            .trim()
 
-    private fun sanitizeRelativePath(raw: String): String? {
-        if (raw.contains('\u0000')) return null
-        val normalized = raw.replace('\\', '/').trim()
-        if (normalized.isEmpty() || normalized.startsWith("/")) return null
-        val parts = normalized.split('/').filter { it.isNotEmpty() && it != "." }
-        if (parts.isEmpty() || parts.any { it == ".." }) return null
-        return parts.joinToString(File.separator)
-    }
 
     private fun <T> onEdt(block: () -> T): T {
         if (SwingUtilities.isEventDispatchThread()) return block()
